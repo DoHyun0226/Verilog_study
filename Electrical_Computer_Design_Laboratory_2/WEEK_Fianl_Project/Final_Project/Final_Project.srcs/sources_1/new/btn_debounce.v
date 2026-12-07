@@ -32,17 +32,18 @@
 // btn_db : debounced button level
 module btn_debounce(clk, rst, btn, btn_db);
 
-parameter CLK_HZ      = 50_000_000;     // clock frequency
+parameter CLK_HZ      = 50_000_000;     // clock frequency(50MHz)
 parameter DEBOUNCE_MS = 10;             // the input must be stable this long
 
 // number of clocks the input must stay stable (at least 1 for tiny CLK_HZ in sim)
+// 50000000 * 0.001(1ms) * 10 = 500_000 clocks
 localparam STABLE_CYC = (CLK_HZ / 1000 * DEBOUNCE_MS > 0) ? (CLK_HZ / 1000 * DEBOUNCE_MS) : 1;
 
 input  clk, rst, btn;
 output reg btn_db;
 
 reg btn_s1, btn_s2;     // 2-stage synchronizer
-reg [31:0] cnt;         // how long btn_s2 has been different from btn_db
+reg [31:0] cnt;         // how long btn_s2 has been different from btn_db, max: 4_294_967_295
 
 always @(posedge clk or negedge rst)
 begin

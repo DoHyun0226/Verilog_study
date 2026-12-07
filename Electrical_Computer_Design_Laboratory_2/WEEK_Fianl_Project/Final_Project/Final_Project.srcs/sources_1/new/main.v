@@ -38,7 +38,8 @@
 //       other sequence from its first state
 //     - emergency button: 1 s (yellow) later state A for 15 s, 1 s yellow,
 //       then the state that was running restarts with its full time
-//     - the signal times are real time; the speed-up only changes the clock
+//     - the speed-up (x1 / x10 / x100 / x200) changes the clock AND every
+//       signal time (states, yellow, blinking, emergency) by the same factor
 //
 //     LCD line 1 : "Time : 11:48:32 "
 //     LCD line 2 : "State: A (night)"    normal
@@ -62,6 +63,8 @@
 //                                                                           |
 //                                                              LCD_E, LCD_RS, LCD_RW, LCD_DATA
 //
+//     The synchronized scale (scale_s2) goes to both time_keeper and traffic_ctrl.
+//
 //////////////////////////////////////////////////////////////////////////////////
 
 
@@ -75,10 +78,34 @@ module main(
     output LCD_RS,                  // text LCD register select
     output LCD_RW,                  // text LCD read / write
     output [7:0] LCD_DATA,          // text LCD DB[7:0]
-    output [23:0] state             // 24 lamps, driven by traffic_ctrl
+    output [23:0] state             // 24 lamps, driven by traffic_ctrl; bit layout: see lamp_pattern.v
 );
     // ------------------------------------------------------------------
     // Settings (the testbench overrides them: main #(.CLK_HZ(1000), ...))
+    //   The board uses the default values below; only tb_main changes them:
+    //     main #(.CLK_HZ(1000), .INIT_HOUR(7), .INIT_MIN(59), .INIT_SEC(40))
+    //
+    //   CLK_HZ : clock frequency. Passed to every module that counts time,
+    //            each one turns real time into a number of clocks with it:
+    //              btn_debounce : 10 ms debounce        ->     500_000 clocks
+    //              time_keeper  : 1 clock second / scale -> 50_000_000 ~ 250_000
+    //              traffic_ctrl : 0.5 s timer step / scale -> 25_000_000 ~ 125_000
+    //              lcd_driver   : 1 ms LCD slot          ->      50_000 clocks
+    //              (numbers for 50 MHz)
+    //            In simulation 50 MHz needs 50 million clocks per second,
+    //            far too slow for a traffic light cycle of minutes. With
+    //            CLK_HZ = 1000 one design second is 1000 clocks: every time
+    //            shrinks by the same factor, so the behavior is the same and
+    //            the simulation runs 50_000 times faster. (That is why the
+    //            sub-modules keep a minimum on their counter limits, e.g.
+    //            "(CLK_HZ / 1000 >= 4) ? ... : 4": a small CLK_HZ must not
+    //            make a limit 0.)
+    //
+    //   INIT_HOUR / INIT_MIN / INIT_SEC : time_keeper value after reset.
+    //            Board: 00:00:00 (night) after SW1 reset.
+    //            Testbench: 07:59:40, so the night -> day change at 08:00
+    //            comes after 20 s instead of 8 hours (28_800 s).
+    //
     //   Declared here and not in a #( ) list on the module line: with a
     //   #( ) list, Verilog turns every parameter below into a localparam.
     // ------------------------------------------------------------------
@@ -87,26 +114,40 @@ module main(
     parameter INIT_MIN  = 0;
     parameter INIT_SEC  = 0;
 
-    // ------------------------------------------------------------------
-    // Lamp output state[23:0]
-    //   The patterns of states A ~ H are in lamp_pattern.v (used by traffic_ctrl).
-    //   Lights are named by the compass printed on the module board
-    //   (same as the state figures of the lab: North = top of the figure).
-    //   The pin-table direction names differ; common.xdc does the remapping.
-    //
-    //   Vehicle light nibble    : {RED, YELLOW, GREEN, LEFT}
-    //   Pedestrian light pair   : {RED, GREEN}  (both lamps of a crosswalk share one pin pair)
-    //
-    //   24-bit lamp vector layout (vehicle high, pedestrian low; E > W > S > N):
-    //     [23:20] East  vehicle   [19:16] West  vehicle
-    //     [15:12] South vehicle   [11: 8] North vehicle
-    //     [ 7: 6] East  walk      [ 5: 4] West  walk
-    //     [ 3: 2] South walk      [ 1: 0] North walk
-    // ------------------------------------------------------------------
-
     // ---- DIP switches: 2-FF synchronizer -----------------------------
     // The switches are not related to clk. Two flip-flops make sure that
-    // time_keeper sees a clean value (a switch can change at any moment).
+    // time_keeper and traffic_ctrl see a clean value (a switch can change
+    // at any moment).
+    //
+    //   Why it is needed:
+    //     1. Metastability: if a switch changes right at a clk edge, the
+    //        setup / hold time of the flip-flop is broken and its output can
+    //        stay between 0 and 1 for a short time.
+    //     2. Different values in the same clock: in time_keeper, scale_sel
+    //        goes through logic (pre_limit -> sec_tick) into several
+    //        registers (pre_cnt, sec). With an unsynchronized switch, path
+    //        delays can make pre_cnt see sec_tick = 1 and sec see 0 in the
+    //        same clock -> pre_cnt restarts but sec does not count (1 s lost).
+    //        scale_s2 changes only at a clk edge, so all logic sees one value.
+    //
+    //   How the two stages work:
+    //     scale_s1 : may go metastable. It settles to 0 or 1 very fast
+    //                (exponentially in time).
+    //     scale_s2 : takes scale_s1 one clock (20 ns) later; by then scale_s1
+    //                has almost surely settled, so scale_s2 gets a clean value.
+    //                It is not impossible for scale_s2 to go metastable too
+    //                (scale_s1 still unsettled after 20 ns), but the chance is
+    //                so small that the MTBF is far beyond the life of the board.
+    //                Use 3 stages if more margin is ever needed.
+    //
+    //   A settled value is not always the NEW value: metastable scale_s1 may
+    //   settle to the old value, and the new one comes one clock later. The
+    //   synchronizer does not promise the exact moment; it promises a clean
+    //   0 / 1, maybe 1 ~ 2 clocks late.
+    //
+    //   The two bits are synchronized separately, so a change of both bits
+    //   (01 -> 10) can show 00 or 11 for one clock. Any value is a valid
+    //   scale and it lasts only 20 ns, so this does no harm here.
     reg [1:0] scale_s1, scale_s2;
     always @(posedge clk or negedge rst)
     begin
@@ -146,7 +187,7 @@ module main(
     wire [2:0] disp_letter;     // state shown on the LCD, 0 = A ... 7 = H
     wire       emg_active;      // 1 = emergency mode
     traffic_ctrl #(.CLK_HZ(CLK_HZ))
-        TC(.clk(clk), .rst(rst), .is_day(is_day), .emg_btn(emg_btn),
+        TC(.clk(clk), .rst(rst), .scale_sel(scale_s2), .is_day(is_day), .emg_btn(emg_btn),
            .lamp(state), .disp_letter(disp_letter), .emg_active(emg_active));
 
     // ---- LCD text ----------------------------------------------------

@@ -1,7 +1,8 @@
 `timescale 1ns / 1ps
 //////////////////////////////////////////////////////////////////////////////////
 // Module Name: tb_main
-// Description: testbench of the TEST_MAIN build (enable `define TEST_MAIN in main.v)
+// Description: testbench of main (traffic light controller: day/night sequences,
+//              LCD, emergency mode)
 //
 //   CLK_HZ is set to 1000 here, so one "real second" of the design is only
 //   1000 clocks (10 us of simulation time). All times printed below are in
@@ -90,7 +91,7 @@ begin
     if(rst)
         $display("%8.3f s  %s %s | E:%s W:%s S:%s N:%s | walk E:%s W:%s S:%s N:%s | %s| %s|",
                  ($realtime - t0) / SEC,
-                 phase_name(dut.TC.phase), "A" + dut.TC.cur_letter,
+                 phase_name(dut.TC.FSM.phase), "A" + dut.TC.FSM.cur_letter,
                  veh_str(state[23:20]), veh_str(state[19:16]), veh_str(state[15:12]), veh_str(state[11:8]),
                  ped_chr(state[7:6]), ped_chr(state[5:4]), ped_chr(state[3:2]), ped_chr(state[1:0]),
                  dut.line1, dut.line2);

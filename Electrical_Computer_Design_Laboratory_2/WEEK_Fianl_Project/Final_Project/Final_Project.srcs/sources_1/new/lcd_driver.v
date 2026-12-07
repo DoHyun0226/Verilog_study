@@ -26,7 +26,7 @@
 //     later and low 0.75 ms after the start; the LCD takes RS/RW/DB on the
 //     falling edge of LCD_E. Every timing of the LCD (setup, hold, 37 us
 //     command time) is met by a wide margin. One full screen refresh is
-//     34 slots = 34 ms.
+//     34 slots = 34 ms. LCD_E pulses only in slots that write (RW = 0).
 //
 //   Characters: line1 / line2 are 16 ASCII codes, character 0 (leftmost)
 //   in bits [127:120], character 15 (rightmost) in bits [7:0]. A Verilog
@@ -70,13 +70,18 @@ begin
         slot_cnt <= slot_cnt + 1;
 end
 
-// LCD_E high in the middle half of the slot
+// LCD_E high in the middle half of the slot, only in slots that write (RW = 0)
+//   During DELAY (and right after reset) RW is 1. If E went high then, the
+//   LCD would do a read cycle and drive DB[7:0] while the FPGA also drives
+//   LCD_DATA -> both sides drive the same wires. With E held low the LCD
+//   never drives the bus. LCD_RW changes at the slot start, so it is already
+//   stable when the E window opens SLOT/4 clocks later.
 always @(posedge clk or negedge rst)
 begin
     if(!rst)
         LCD_E <= 1'b0;
     else
-        LCD_E <= (slot_cnt >= SLOT / 4) && (slot_cnt < SLOT * 3 / 4);
+        LCD_E <= (slot_cnt >= SLOT / 4) && (slot_cnt < SLOT * 3 / 4) && !LCD_RW;
 end
 
 // ------------------------------------------------------------------
@@ -155,7 +160,7 @@ endfunction
 always @(posedge clk or negedge rst)
 begin
     if(!rst)
-        {LCD_RS, LCD_RW, LCD_DATA} <= 10'b1_1_0000_0000;    // RW = 1: nothing is written
+        {LCD_RS, LCD_RW, LCD_DATA} <= 10'b1_1_0000_0000;    // RW = 1: nothing is written (LCD_E stays low)
     else if(slot_start) begin
         case(state)
             FUNCTION_SET :
@@ -182,7 +187,7 @@ begin
                     {LCD_RS, LCD_RW, LCD_DATA} <= {2'b10, char_at(line2, cnt - 1)};
             default :
                 {LCD_RS, LCD_RW, LCD_DATA} <= 10'b1_1_0000_0000;
-                // DELAY state: RW = 1, nothing is written during the power-on wait
+                // DELAY state: RW = 1 and LCD_E stays low, nothing happens during the power-on wait
         endcase
     end
 end

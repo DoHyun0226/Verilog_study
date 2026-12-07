@@ -76,7 +76,7 @@ always @(posedge clk or negedge rst)
 begin
     if(!rst)
         pre_cnt <= 0;
-    else if(sec_tick)
+    else if(sec_tick) // pre_cnt == pre_limit
         pre_cnt <= 0;
     else
         pre_cnt <= pre_cnt + 1;
