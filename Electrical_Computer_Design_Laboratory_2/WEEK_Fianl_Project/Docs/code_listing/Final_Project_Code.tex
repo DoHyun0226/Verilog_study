@@ -1,0 +1,67 @@
+% Final_Project source listing (Korean comments), build: xelatex Final_Project_Code.tex
+\documentclass[10pt]{article}
+\usepackage[a4paper,top=15mm,bottom=17mm,left=17mm,right=13mm,headsep=4mm]{geometry}
+\usepackage{xeCJK}
+\setmainfont{Consolas}
+\setmonofont{Consolas}
+\setCJKmainfont{Malgun Gothic}
+\setCJKmonofont{Malgun Gothic}
+\usepackage{listings}
+\usepackage{fancyhdr}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.3pt}
+\fancyhead[L]{\small\ttfamily\leftmark}
+\fancyfoot[C]{\small\thepage}
+\setlength{\parindent}{0pt}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  columns=fixed,
+  keepspaces=true,
+  showstringspaces=false,
+  tabsize=4,
+  breaklines=true,
+  breakatwhitespace=false,
+  postbreak=\mbox{$\hookrightarrow$\space},
+  numbers=left,
+  numberstyle=\tiny,
+  numbersep=6pt,
+  frame=lines,
+  framesep=3pt,
+  keywordstyle=\bfseries,
+  commentstyle=\upshape\mdseries,
+  stringstyle=\upshape,
+  literate={‾}{{\textasciimacron}}1,
+}
+\lstdefinelanguage{XDC}{
+  morekeywords={set_property,get_ports,create_clock,PACKAGE_PIN,IOSTANDARD},
+  sensitive=true,
+  morecomment=[l]{\#},
+}
+
+\newcommand{\srcfile}[3]{%
+  \clearpage
+  \markboth{#2}{#2}%
+  {\large\ttfamily\bfseries #2}\par\vspace{2pt}
+  \lstinputlisting[language=#3]{#1}%
+}
+
+\begin{document}
+
+\srcfile{src/Final_Project/main.v}{Final\_Project / sources\_1 / main.v}{Verilog}
+\srcfile{src/Final_Project/btn_debounce.v}{Final\_Project / sources\_1 / btn\_debounce.v}{Verilog}
+\srcfile{src/Final_Project/oneshot_trigger.v}{Final\_Project / sources\_1 / oneshot\_trigger.v}{Verilog}
+\srcfile{src/Final_Project/time_keeper.v}{Final\_Project / sources\_1 / time\_keeper.v}{Verilog}
+\srcfile{src/Final_Project/traffic_ctrl.v}{Final\_Project / sources\_1 / traffic\_ctrl.v}{Verilog}
+\srcfile{src/Final_Project/traffic_fsm.v}{Final\_Project / sources\_1 / traffic\_fsm.v}{Verilog}
+\srcfile{src/Final_Project/traffic_timer.v}{Final\_Project / sources\_1 / traffic\_timer.v}{Verilog}
+\srcfile{src/Final_Project/lamp_mixer.v}{Final\_Project / sources\_1 / lamp\_mixer.v}{Verilog}
+\srcfile{src/Final_Project/lamp_pattern.v}{Final\_Project / sources\_1 / lamp\_pattern.v}{Verilog}
+\srcfile{src/Final_Project/lcd_driver.v}{Final\_Project / sources\_1 / lcd\_driver.v}{Verilog}
+
+\srcfile{src/Test_Lamp_Button/Test_Lamp_Button.v}{Final\_Project\_Test\_Lamp\_Button / sources\_1 / Test\_Lamp\_Button.v}{Verilog}
+\srcfile{src/Test_Lamp_Button/oneshot_trigger.v}{Final\_Project\_Test\_Lamp\_Button / sources\_1 / oneshot\_trigger.v}{Verilog}
+
+\end{document}

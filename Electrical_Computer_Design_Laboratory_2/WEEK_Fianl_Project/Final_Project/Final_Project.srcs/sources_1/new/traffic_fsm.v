@@ -107,7 +107,7 @@ output emg_active;
 // constants
 // ------------------------------------------------------------------
 // phase length in 0.5 s steps
-localparam [4:0] DAY_STEPS   = 5'd10,   //  5 s
+localparam [4:0] DAY_STEPS   = 5'd10,   //  5 s = 0.5s * 10
                  NIGHT_STEPS = 5'd20,   // 10 s
                  YEL_STEPS   = 5'd2,    //  1 s
                  EMG_STEPS   = 5'd30;   // 15 s
